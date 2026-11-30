@@ -7,6 +7,7 @@ export type Submitter = {
   doubles: number;
   ignored: number;
   errored: number;
+  internal: number;
 };
 
 export type SubmittersState =

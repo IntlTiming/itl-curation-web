@@ -2,7 +2,7 @@
 // same split as reviews-columns.ts, kept separate from both so neither has to import the other.
 
 export type SubmittersColumnKey =
-  'submitter' | 'lowers' | 'uppers' | 'doubles' | 'ignored' | 'errored';
+  'submitter' | 'lowers' | 'uppers' | 'doubles' | 'ignored' | 'errored' | 'internal';
 
 export type SubmittersColumnVisibility = Record<SubmittersColumnKey, boolean>;
 
@@ -15,6 +15,7 @@ export const SUBMITTERS_COLUMN_ORDER: SubmittersColumnKey[] = [
   'doubles',
   'ignored',
   'errored',
+  'internal',
 ];
 
 // Same reconciliation as reviews-columns.ts's sanitizeColumnOrder - see its comment for why.
@@ -39,6 +40,7 @@ export const SUBMITTERS_COLUMN_LABELS: Record<SubmittersColumnKey, string> = {
   doubles: '# Double',
   ignored: '# Ignored',
   errored: '# Errored',
+  internal: '# Internal',
 };
 
 // Submitter is the table's forced-visible identity column - a curator can't hide it, unlike
@@ -52,6 +54,7 @@ export const DEFAULT_SUBMITTERS_COLUMN_VISIBILITY: SubmittersColumnVisibility = 
   doubles: true,
   ignored: true,
   errored: true,
+  internal: true,
 };
 
 export const SUBMITTERS_COLUMN_STORAGE_KEY = 'itl-submitters-columns';
