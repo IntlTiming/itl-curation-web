@@ -63,6 +63,8 @@ function compareByColumn(a: Submitter, b: Submitter, column: SubmittersColumnKey
       return a.ignored - b.ignored;
     case 'errored':
       return a.errored - b.errored;
+    case 'internal':
+      return a.internal - b.internal;
   }
 }
 
@@ -117,13 +119,15 @@ function groupBySubmitter(submissions: Submission[]): Map<string, Submission[]> 
 }
 
 // Same "counts toward # Uppers" rule as SubmittersService.listForEvent's `uppers` FILTER
-// clause on the backend (NOT isIgnored AND no processingError AND chart is SINGLE/meter >= 10)
+// clause on the backend (NOT isIgnored AND no processingError AND NOT isInternal AND chart is
+// SINGLE/meter >= 10)
 // - kept in sync by hand since this table only has the flat Submissions-tab rows to work with,
 // not the aggregate endpoint's own SQL.
 function qualifiesAsUpper(submission: Submission): boolean {
   return (
     !submission.isIgnored &&
     !submission.processingError &&
+    !submission.isInternal &&
     submission.chart?.playstyle === 'SINGLE' &&
     submission.chart.meter >= 10
   );
@@ -132,7 +136,8 @@ function qualifiesAsUpper(submission: Submission): boolean {
 // The expanded row's sub-table - a flat listing of one submitter's own submissions, matching
 // the Submissions tab's columns (Submitted/Stepartist/Chart/File ID/Status) minus its own
 // further per-row expansion, which this nested table doesn't need. The leading "#" column
-// numbers only the rows that qualify toward that submitter's # Uppers count, in display order.
+// numbers only the rows that qualify toward that submitter's # Uppers count, in display order;
+// internal submissions never qualify and are marked "Int." instead of "-".
 function SubmitterSubmissionsTable({
   submissions,
   loading,
@@ -179,7 +184,7 @@ function SubmitterSubmissionsTable({
               key={submission.fileId}
               className={rowTone ? ROW_TONE_CLASS[rowTone] : undefined}
             >
-              <TableCell>{isUpper ? upperCount : '-'}</TableCell>
+              <TableCell>{submission.isInternal ? 'Int.' : isUpper ? upperCount : '-'}</TableCell>
               <TableCell className="whitespace-nowrap">
                 {formatTimestamp(submission.submittedAt)}
               </TableCell>
