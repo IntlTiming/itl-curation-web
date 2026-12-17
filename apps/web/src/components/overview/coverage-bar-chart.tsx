@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis, type LabelProps } from 'recharts';
+import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   ChartContainer,
@@ -69,39 +69,18 @@ function Legend({ seriesKeys }: { seriesKeys: (keyof CoverageDatum)[] }) {
   );
 }
 
-function makeReviewedLabel(data: CoverageDatum[], key: keyof typeof REVIEWABLE_KEY_OF) {
+// The label text for a Reviewed bar, computed from the row Recharts passes to a dataKey function.
+// Deliberately not looked up by the label's `index`: Recharts 3 drops zero-height bars before
+// rendering labels, so that index counts only the surviving bars and doesn't line up with `data`.
+function reviewedLabelOf(key: keyof typeof REVIEWABLE_KEY_OF) {
   const reviewableKey = REVIEWABLE_KEY_OF[key];
-  return function ReviewedLabel(props: LabelProps) {
-    const { x, y, width, index } = props;
-    if (
-      typeof index !== 'number' ||
-      typeof x !== 'number' ||
-      typeof y !== 'number' ||
-      typeof width !== 'number'
-    ) {
-      return null;
-    }
-    // Recharts can still invoke this mid-transition with an index from the outgoing bar set - e.g.
-    // toggling "View per meter" off shrinks `data` from one row per meter to a single aggregate
-    // row, and an exiting bar's animation frame can briefly carry a now-out-of-range index.
-    const row = data[index];
-    if (!row) return null;
+  return (row: CoverageDatum) => {
     const reviewed = row[key];
+    if (reviewed === undefined) return undefined;
     const reviewable = row[reviewableKey];
-    if (reviewed === undefined) return null;
-    const pct = reviewable ? Math.round((reviewed / reviewable) * 100) : null;
-    return (
-      <text
-        x={x + width / 2}
-        y={y - 6}
-        textAnchor="middle"
-        fontSize={11}
-        className="fill-foreground"
-      >
-        {reviewed}
-        {pct !== null ? ` (${pct}%)` : ''}
-      </text>
-    );
+    return reviewable
+      ? `${reviewed} (${Math.round((reviewed / reviewable) * 100)}%)`
+      : `${reviewed}`;
   };
 }
 
@@ -197,16 +176,12 @@ export function CoverageBarChart({
               <ChartTooltip content={<ChartTooltipContent hideLabel className="min-w-56" />} />
               {seriesKeys.map((key) => (
                 <Bar key={key} dataKey={key} fill={`var(--color-${key})`} radius={2}>
-                  {isReviewedKey(key) ? (
-                    <LabelList dataKey={key} content={makeReviewedLabel(data, key)} />
-                  ) : (
-                    <LabelList
-                      dataKey={key}
-                      position="top"
-                      className="fill-foreground"
-                      fontSize={11}
-                    />
-                  )}
+                  <LabelList
+                    dataKey={isReviewedKey(key) ? reviewedLabelOf(key) : key}
+                    position="top"
+                    className="fill-foreground"
+                    fontSize={11}
+                  />
                 </Bar>
               ))}
             </BarChart>
