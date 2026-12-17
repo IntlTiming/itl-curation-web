@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import type { CategoryCountRow } from '@/hooks/use-overview';
 import { buildCategorySlots, type CategorySlot } from './category-colors';
 import type { PlaystyleFilter } from './playstyle-filter';
-import { makeStackTotalLabel } from './stack-total-label';
+import { stackTotalLabelProps } from './stack-total-label';
 
 // See coverage-bar-chart.tsx's own Legend for why this is hand-built rather than Recharts'
 // <Legend> - Recharts computes its payload order internally and its type doesn't accept an
@@ -107,7 +107,7 @@ function PerMeterChart({ rows }: { rows: CategoryCountRow[] }) {
     return <p className="text-muted-foreground text-sm">No data yet.</p>;
   }
 
-  const topKey = slots[slots.length - 1]?.key;
+  const slotKeys = slots.map((slot) => slot.key);
 
   return (
     <div className="flex flex-col gap-1">
@@ -125,15 +125,7 @@ function PerMeterChart({ rows }: { rows: CategoryCountRow[] }) {
           <ChartTooltip content={<ChartTooltipContent className="min-w-56" />} />
           {slots.map((slot) => (
             <Bar key={slot.key} dataKey={slot.key} stackId="a" fill={slot.colorVar}>
-              {slot.key === topKey && (
-                <LabelList
-                  dataKey={slot.key}
-                  content={makeStackTotalLabel(
-                    data,
-                    slots.map((s) => s.key),
-                  )}
-                />
-              )}
+              <LabelList {...stackTotalLabelProps(slot.key, slotKeys)} />
             </Bar>
           ))}
         </BarChart>

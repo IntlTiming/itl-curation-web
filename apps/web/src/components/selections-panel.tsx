@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 import { Loading } from '@/components/loading';
-import { makeStackTotalLabel } from '@/components/overview/stack-total-label';
+import { stackTotalLabelProps } from '@/components/overview/stack-total-label';
 import {
   FOCUS_BUCKETS,
   focusBucketOf,
@@ -87,7 +87,6 @@ const CHART_CONFIG: ChartConfig = Object.fromEntries(
 );
 
 function DistributionChart({ data }: { data: MeterRow[] }) {
-  const topKey = BUCKET_KEYS[BUCKET_KEYS.length - 1];
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
       <ChartContainer config={CHART_CONFIG} className="aspect-auto h-80 w-full min-w-0 flex-1">
@@ -112,12 +111,7 @@ function DistributionChart({ data }: { data: MeterRow[] }) {
           />
           {FOCUS_BUCKETS.map((bucket) => (
             <Bar key={bucket.key} dataKey={bucket.key} stackId="a" fill={bucket.colorVar}>
-              {bucket.key === topKey && (
-                <LabelList
-                  dataKey={bucket.key}
-                  content={makeStackTotalLabel(data, [...BUCKET_KEYS])}
-                />
-              )}
+              <LabelList {...stackTotalLabelProps(bucket.key, BUCKET_KEYS)} />
             </Bar>
           ))}
         </BarChart>
