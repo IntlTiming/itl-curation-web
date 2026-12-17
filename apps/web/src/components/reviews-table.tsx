@@ -39,6 +39,7 @@ export type SortColumn =
   | 'stepartist'
   | 'submitter'
   | 'reviewCount'
+  | 'ratingCount'
   | 'avgRating'
   | 'minRating'
   | 'maxRating'
@@ -54,6 +55,7 @@ export const SORTABLE_COLUMNS = new Set<SortColumn>([
   'stepartist',
   'submitter',
   'reviewCount',
+  'ratingCount',
   'avgRating',
   'minRating',
   'maxRating',
@@ -65,6 +67,7 @@ export const SORTABLE_COLUMNS = new Set<SortColumn>([
 const NUMERIC_SORT_COLUMNS = new Set<SortColumn>([
   'meter',
   'reviewCount',
+  'ratingCount',
   'avgRating',
   'minRating',
   'maxRating',
@@ -84,6 +87,7 @@ const NARROW_COLUMNS = new Set<ReviewsColumnKey>([
   'selected',
   'meter',
   'reviewCount',
+  'ratingCount',
   'avgRating',
   'minRating',
   'maxRating',
@@ -97,6 +101,7 @@ const NARROW_COLUMNS = new Set<ReviewsColumnKey>([
 // number, so it stays left-aligned even though it's narrow.
 const RIGHT_ALIGNED_COLUMNS = new Set<ReviewsColumnKey>([
   'reviewCount',
+  'ratingCount',
   'avgRating',
   'minRating',
   'maxRating',
@@ -210,6 +215,8 @@ function compareByColumn(
       return a.submitter.localeCompare(b.submitter);
     case 'reviewCount':
       return a.reviewCount - b.reviewCount;
+    case 'ratingCount':
+      return a.ratingCount - b.ratingCount;
     // Missing values never reach here - applySort pulls them out first (see NULLS_LAST_COLUMNS).
     case 'avgRating':
     case 'minRating':
@@ -454,6 +461,7 @@ const ReviewsTableRow = memo(function ReviewsTableRow({
     submitter: () => row.submitter,
     techTags: () => <TechTagsCell techTags={row.techTags} selectedTechTags={selectedTechTags} />,
     reviewCount: () => row.reviewCount,
+    ratingCount: () => row.ratingCount,
     avgRating: () => <RatingCell value={row.avgRating} />,
     minRating: () => <RatingCell value={row.minRating} />,
     maxRating: () => <RatingCell value={row.maxRating} />,

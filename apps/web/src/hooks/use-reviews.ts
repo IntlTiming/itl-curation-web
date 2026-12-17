@@ -37,6 +37,8 @@ export type ReviewsRow = {
   techTags: string[];
   chart: ReviewsChart;
   reviewCount: number;
+  // Only the reviews that carry a rating (a subset of reviewCount).
+  ratingCount: number;
   avgRating: number | null;
   minRating: number | null;
   maxRating: number | null;
@@ -93,6 +95,8 @@ function buildQueryString(filters: ReviewsFilters): string {
   if (filters.maxMeter != null) params.set('maxMeter', String(filters.maxMeter));
   if (filters.minReviewCount != null) params.set('minReviewCount', String(filters.minReviewCount));
   if (filters.maxReviewCount != null) params.set('maxReviewCount', String(filters.maxReviewCount));
+  if (filters.minRatingCount != null) params.set('minRatingCount', String(filters.minRatingCount));
+  if (filters.maxRatingCount != null) params.set('maxRatingCount', String(filters.maxRatingCount));
   if (filters.unreviewedByMeOnly) params.set('unreviewedByMeOnly', 'true');
   if (filters.publiclyReviewableOnly) params.set('publiclyReviewableOnly', 'true');
   if (filters.selectedOnly) params.set('selectedOnly', 'true');
