@@ -52,20 +52,23 @@ function sortFocusOptions(options: string[]): string[] {
 
 const SEARCH_DEBOUNCE_MS = 350;
 const METER_COMMIT_DEBOUNCE_MS = 350;
-const REVIEW_COUNT_COMMIT_DEBOUNCE_MS = 350;
+const COUNT_RANGE_COMMIT_DEBOUNCE_MS = 350;
 
-// Min/max review count inputs. Unlike Meter there are no server-supplied bounds or slider - each
+// Min/max count inputs (review count or rating count). Unlike Meter there are no server-supplied bounds or slider - each
 // end is open-ended (blank = no limit), since "at least N reviews" or "at most N" alone is the
 // common ask. Local draft state is committed on a debounce, same reasoning as the Meter fields'
 // debouncedCommitMeterRange (arrow keys / wheel ticks commit on every step).
-export function ReviewCountRange({
+export function CountRange({
   min,
   max,
+  noun,
   onCommit,
 }: {
   min: number | null;
   max: number | null;
-  onCommit: (range: { minReviewCount: number | null; maxReviewCount: number | null }) => void;
+  // Lowercase singular, for the inputs' aria-labels ("Minimum review count").
+  noun: string;
+  onCommit: (range: { min: number | null; max: number | null }) => void;
 }) {
   const [localRange, setLocalRange] = useState<[number | null, number | null]>([min, max]);
 
@@ -83,8 +86,8 @@ export function ReviewCountRange({
   function debouncedCommit([nextMin, nextMax]: [number | null, number | null]) {
     if (commitTimeoutRef.current) clearTimeout(commitTimeoutRef.current);
     commitTimeoutRef.current = setTimeout(
-      () => onCommit({ minReviewCount: nextMin, maxReviewCount: nextMax }),
-      REVIEW_COUNT_COMMIT_DEBOUNCE_MS,
+      () => onCommit({ min: nextMin, max: nextMax }),
+      COUNT_RANGE_COMMIT_DEBOUNCE_MS,
     );
   }
 
@@ -102,7 +105,7 @@ export function ReviewCountRange({
           <NumberFieldDecrement
             className={cn((localRange[0] === null || localRange[0] <= 0) && 'invisible')}
           />
-          <NumberFieldInput placeholder="Min" aria-label="Minimum review count" />
+          <NumberFieldInput placeholder="Min" aria-label={`Minimum ${noun} count`} />
           <NumberFieldIncrement
             className={cn(
               localRange[0] !== null &&
@@ -127,7 +130,7 @@ export function ReviewCountRange({
               (localRange[1] === null || localRange[1] <= (localRange[0] ?? 0)) && 'invisible',
             )}
           />
-          <NumberFieldInput placeholder="Max" aria-label="Maximum review count" />
+          <NumberFieldInput placeholder="Max" aria-label={`Maximum ${noun} count`} />
           <NumberFieldIncrement />
         </NumberFieldGroup>
       </NumberField>
@@ -330,10 +333,25 @@ export function ReviewsFilterBar({
 
         <div className="grid gap-2">
           <Label>Reviews</Label>
-          <ReviewCountRange
+          <CountRange
             min={filters.minReviewCount}
             max={filters.maxReviewCount}
-            onCommit={onFiltersChange}
+            noun="review"
+            onCommit={({ min, max }) =>
+              onFiltersChange({ minReviewCount: min, maxReviewCount: max })
+            }
+          />
+        </div>
+
+        <div className="grid gap-2">
+          <Label>Ratings</Label>
+          <CountRange
+            min={filters.minRatingCount}
+            max={filters.maxRatingCount}
+            noun="rating"
+            onCommit={({ min, max }) =>
+              onFiltersChange({ minRatingCount: min, maxRatingCount: max })
+            }
           />
         </div>
 

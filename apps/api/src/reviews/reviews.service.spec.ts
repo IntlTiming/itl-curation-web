@@ -185,6 +185,11 @@ describe('buildReviewStatsFragment', () => {
     expect(fragment.sql).toContain('COUNT(*)');
     expect(fragment.sql).not.toContain('CASE WHEN COUNT(*) < 2');
   });
+
+  it('counts ratings separately from reviews, skipping reviews with no rating', () => {
+    const fragment = buildReviewStatsFragment(Prisma.sql`c.hash`);
+    expect(fragment.sql).toContain('COUNT(rating)        AS rating_count');
+  });
 });
 
 describe('buildTechTagMatchFragment', () => {
@@ -245,6 +250,7 @@ describe('mapRawReviewRow', () => {
         meter: 13,
         hasSignificantTimingChanges: true,
         reviewCount: 3n,
+        ratingCount: 2n,
         avgRating: 200,
         minRating: 150,
         maxRating: 200,
@@ -281,6 +287,7 @@ describe('mapRawReviewRow', () => {
         hasSignificantTimingChanges: true,
       },
       reviewCount: 3,
+      ratingCount: 2,
       avgRating: 2,
       minRating: 1.5,
       maxRating: 2,
@@ -295,6 +302,7 @@ describe('mapRawReviewRow', () => {
       hasDisqualification: false,
     });
     expect(typeof row.reviewCount).toBe('number');
+    expect(typeof row.ratingCount).toBe('number');
     expect(typeof row.avgRating).toBe('number');
     expect(typeof row.commentCount).toBe('number');
   });
@@ -322,6 +330,7 @@ describe('mapRawReviewRow', () => {
         meter: 13,
         hasSignificantTimingChanges: true,
         reviewCount: 1n,
+        ratingCount: 0n,
         avgRating: null,
         minRating: null,
         maxRating: null,
@@ -371,6 +380,7 @@ describe('mapRawReviewRow', () => {
       meter: 13,
       hasSignificantTimingChanges: true,
       reviewCount: 2n,
+      ratingCount: 0n,
       avgRating: null,
       minRating: null,
       maxRating: null,

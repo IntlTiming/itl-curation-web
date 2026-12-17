@@ -9,6 +9,9 @@ export type ReviewsFilters = {
   // Either end null = unbounded on that side.
   minReviewCount: number | null;
   maxReviewCount: number | null;
+  // Same, but counting only reviews that carry a rating.
+  minRatingCount: number | null;
+  maxRatingCount: number | null;
   unreviewedByMeOnly: boolean;
   publiclyReviewableOnly: boolean;
   // Only submissions in the selected set (by fileId - see SubmissionSelection).
@@ -29,6 +32,8 @@ const DEFAULT_FILTERS: ReviewsFilters = {
   maxMeter: null,
   minReviewCount: null,
   maxReviewCount: null,
+  minRatingCount: null,
+  maxRatingCount: null,
   unreviewedByMeOnly: false,
   publiclyReviewableOnly: false,
   selectedOnly: false,
@@ -47,6 +52,8 @@ export const FILTER_PARAM_KEYS = [
   'maxMeter',
   'minReviewCount',
   'maxReviewCount',
+  'minRatingCount',
+  'maxRatingCount',
   'unreviewedByMeOnly',
   'publiclyReviewableOnly',
   'selectedOnly',
@@ -75,6 +82,12 @@ function parseFromParams(params: URLSearchParams): ReviewsFilters {
     maxReviewCount: params.has('maxReviewCount')
       ? Number(params.get('maxReviewCount'))
       : DEFAULT_FILTERS.maxReviewCount,
+    minRatingCount: params.has('minRatingCount')
+      ? Number(params.get('minRatingCount'))
+      : DEFAULT_FILTERS.minRatingCount,
+    maxRatingCount: params.has('maxRatingCount')
+      ? Number(params.get('maxRatingCount'))
+      : DEFAULT_FILTERS.maxRatingCount,
     unreviewedByMeOnly: params.get('unreviewedByMeOnly') === 'true',
     publiclyReviewableOnly: params.get('publiclyReviewableOnly') === 'true',
     selectedOnly: params.get('selectedOnly') === 'true',
@@ -124,6 +137,16 @@ function writeToParams(filters: ReviewsFilters, params: URLSearchParams): URLSea
     'maxReviewCount',
     String(filters.maxReviewCount),
     filters.maxReviewCount === DEFAULT_FILTERS.maxReviewCount,
+  );
+  setOrDelete(
+    'minRatingCount',
+    String(filters.minRatingCount),
+    filters.minRatingCount === DEFAULT_FILTERS.minRatingCount,
+  );
+  setOrDelete(
+    'maxRatingCount',
+    String(filters.maxRatingCount),
+    filters.maxRatingCount === DEFAULT_FILTERS.maxRatingCount,
   );
   setOrDelete('unreviewedByMeOnly', 'true', !filters.unreviewedByMeOnly);
   setOrDelete('publiclyReviewableOnly', 'true', !filters.publiclyReviewableOnly);

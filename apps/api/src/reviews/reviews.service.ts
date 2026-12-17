@@ -75,6 +75,7 @@ type RawReviewRow = {
   meter: number;
   hasSignificantTimingChanges: boolean;
   reviewCount: bigint;
+  ratingCount: bigint;
   avgRating: number | null;
   minRating: number | null;
   maxRating: number | null;
@@ -124,6 +125,9 @@ export type ReviewsRow = {
     hasSignificantTimingChanges: boolean;
   };
   reviewCount: number;
+  // Only the active reviews that carry a rating - a review with just a basic-check flag or a
+  // passing/scoring number counts toward reviewCount but not this.
+  ratingCount: number;
   // avgRating/minRating/maxRating/stdevRating are all computed over only the active reviews
   // that actually carry a rating (Review.rating is nullable - reviewers sometimes leave it
   // blank while still recording passing/scoring/notes) - null when none of them do.
@@ -198,6 +202,7 @@ export function mapRawReviewRow(row: RawReviewRow, basicChecks: ReviewsBasicChec
       hasSignificantTimingChanges: row.hasSignificantTimingChanges,
     },
     reviewCount: Number(row.reviewCount),
+    ratingCount: Number(row.ratingCount),
     // Review.rating is stored as hundredths (e.g. 150 = 1.50); AVG/MIN/MAX preserve that scale
     // exactly and STDDEV_POP scales linearly, so all four convert the same way on the way out.
     avgRating: row.avgRating == null ? null : row.avgRating / 100,
@@ -234,6 +239,7 @@ export function buildReviewStatsFragment(chartHashRef: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`
     SELECT
       COUNT(*)             AS review_count,
+      COUNT(rating)        AS rating_count,
       AVG(rating)::float8  AS avg_rating,
       MIN(rating)          AS min_rating,
       MAX(rating)          AS max_rating,
@@ -249,6 +255,7 @@ export function buildReviewStatsFragment(chartHashRef: Prisma.Sql): Prisma.Sql {
 
 export type RawReviewStats = {
   review_count: bigint;
+  rating_count: bigint;
   avg_rating: number | null;
   min_rating: number | null;
   max_rating: number | null;
@@ -257,6 +264,7 @@ export type RawReviewStats = {
 
 export type ReviewStats = {
   reviewCount: number;
+  ratingCount: number;
   avgRating: number | null;
   minRating: number | null;
   maxRating: number | null;
@@ -337,6 +345,7 @@ export function mapUpsertedReview<
 export function mapReviewStats(row: RawReviewStats | undefined): ReviewStats {
   return {
     reviewCount: Number(row?.review_count ?? 0n),
+    ratingCount: Number(row?.rating_count ?? 0n),
     avgRating: row?.avg_rating == null ? null : row.avg_rating / 100,
     minRating: row?.min_rating == null ? null : row.min_rating / 100,
     maxRating: row?.max_rating == null ? null : row.max_rating / 100,
@@ -526,6 +535,12 @@ export class ReviewsService {
     if (query.maxReviewCount !== undefined) {
       rowFragments.push(Prisma.sql`review_stats.review_count <= ${query.maxReviewCount}`);
     }
+    if (query.minRatingCount !== undefined) {
+      rowFragments.push(Prisma.sql`review_stats.rating_count >= ${query.minRatingCount}`);
+    }
+    if (query.maxRatingCount !== undefined) {
+      rowFragments.push(Prisma.sql`review_stats.rating_count <= ${query.maxRatingCount}`);
+    }
     const rowsWhere = Prisma.join(rowFragments, ' AND ');
 
     const orderFragments = [...DEFAULT_ORDER_FRAGMENTS];
@@ -573,6 +588,7 @@ export class ReviewsService {
           c.meter,
           c."hasSignificantTimingChanges" AS "hasSignificantTimingChanges",
           review_stats.review_count       AS "reviewCount",
+          review_stats.rating_count       AS "ratingCount",
           review_stats.avg_rating         AS "avgRating",
           review_stats.min_rating         AS "minRating",
           review_stats.max_rating         AS "maxRating",

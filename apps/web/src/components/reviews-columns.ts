@@ -14,6 +14,7 @@ export type ReviewsColumnKey =
   | 'submitter'
   | 'techTags'
   | 'reviewCount'
+  | 'ratingCount'
   | 'avgRating'
   | 'minRating'
   | 'maxRating'
@@ -36,6 +37,7 @@ export const REVIEWS_COLUMN_ORDER: ReviewsColumnKey[] = [
   'submitter',
   'techTags',
   'reviewCount',
+  'ratingCount',
   'avgRating',
   'minRating',
   'maxRating',
@@ -66,6 +68,7 @@ export const REVIEWS_COLUMN_LABELS: Record<ReviewsColumnKey, string> = {
   submitter: 'Submitter',
   techTags: 'Tech Tags',
   reviewCount: '# reviews',
+  ratingCount: '# ratings',
   avgRating: 'Avg. rating',
   minRating: 'Min. rating',
   maxRating: 'Max rating',
@@ -89,6 +92,7 @@ export const DEFAULT_REVIEWS_COLUMN_VISIBILITY: ReviewsColumnVisibility = {
   submitter: true,
   techTags: false,
   reviewCount: true,
+  ratingCount: true,
   avgRating: true,
   minRating: false,
   maxRating: false,

@@ -59,6 +59,19 @@ export class ReviewsQueryDto {
   @Min(0)
   maxReviewCount?: number;
 
+  // Same as the review count range above, but counting only reviews that carry a rating.
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  minRatingCount?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  maxRatingCount?: number;
+
   // Scoped to the calling user - see buildBaseWhereFragments for why it's by submission, not
   // chart hash like the review count range above.
   @IsOptional()
