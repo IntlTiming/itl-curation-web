@@ -1,7 +1,7 @@
 import { ChevronRight, RotateCcw, Search } from 'lucide-react';
 import { useId, useState } from 'react';
 import { cn } from 'cn';
-import { CountRange } from '@/components/reviews-filter-bar';
+import { NumberRange } from '@/components/reviews-filter-bar';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -92,10 +92,10 @@ export function SuggestionsFilterBar({
 
         <div className="grid gap-2">
           <Label># reviews</Label>
-          <CountRange
+          <NumberRange
             min={filters.minReviewCount}
             max={filters.maxReviewCount}
-            noun="review"
+            label="review count"
             onCommit={({ min, max }) =>
               onFiltersChange({ minReviewCount: min, maxReviewCount: max })
             }

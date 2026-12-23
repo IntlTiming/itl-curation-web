@@ -97,6 +97,8 @@ function buildQueryString(filters: ReviewsFilters): string {
   if (filters.maxReviewCount != null) params.set('maxReviewCount', String(filters.maxReviewCount));
   if (filters.minRatingCount != null) params.set('minRatingCount', String(filters.minRatingCount));
   if (filters.maxRatingCount != null) params.set('maxRatingCount', String(filters.maxRatingCount));
+  if (filters.minAvgRating != null) params.set('minAvgRating', String(filters.minAvgRating));
+  if (filters.maxAvgRating != null) params.set('maxAvgRating', String(filters.maxAvgRating));
   if (filters.unreviewedByMeOnly) params.set('unreviewedByMeOnly', 'true');
   if (filters.publiclyReviewableOnly) params.set('publiclyReviewableOnly', 'true');
   if (filters.selectedOnly) params.set('selectedOnly', 'true');
