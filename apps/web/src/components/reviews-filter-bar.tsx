@@ -20,6 +20,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Slider } from '@/components/ui/slider';
+import { RATING_GRADIENT } from '@/lib/gradient-color';
 import { TECH_TAGS, type TechCategory } from '@/lib/tech-tags';
 
 const TECH_TAG_CATEGORIES: TechCategory[] = ['BXF', 'TECH', 'NOTECH'];
@@ -52,22 +53,33 @@ function sortFocusOptions(options: string[]): string[] {
 
 const SEARCH_DEBOUNCE_MS = 350;
 const METER_COMMIT_DEBOUNCE_MS = 350;
-const COUNT_RANGE_COMMIT_DEBOUNCE_MS = 350;
+const NUMBER_RANGE_COMMIT_DEBOUNCE_MS = 350;
+const NUMBER_RANGE_FORMAT: Intl.NumberFormatOptions = { maximumFractionDigits: 2 };
 
-// Min/max count inputs (review count or rating count). Unlike Meter there are no server-supplied bounds or slider - each
-// end is open-ended (blank = no limit), since "at least N reviews" or "at most N" alone is the
-// common ask. Local draft state is committed on a debounce, same reasoning as the Meter fields'
-// debouncedCommitMeterRange (arrow keys / wheel ticks commit on every step).
-export function CountRange({
+// Min/max number inputs (review count, rating count, average rating). Unlike Meter there are no
+// server-supplied bounds - each end is open-ended (blank = no limit), since "at least N"
+// or "at most N" alone is the common ask. Local draft state is committed on a debounce, same
+// reasoning as the Meter fields' debouncedCommitMeterRange (arrow keys / wheel ticks commit on
+// every step).
+export function NumberRange({
   min,
   max,
-  noun,
+  label,
+  limit,
+  step,
+  sliderStep,
   onCommit,
 }: {
   min: number | null;
   max: number | null;
-  // Lowercase singular, for the inputs' aria-labels ("Minimum review count").
-  noun: string;
+  // Lowercase, for the inputs' aria-labels ("Minimum review count").
+  label: string;
+  // Highest value either end accepts; omit for no upper limit.
+  limit?: number;
+  // Increment for the +/- buttons and arrow keys. Typed values aren't snapped to it.
+  step?: number;
+  // Shows a slider between the inputs, moving by this increment. Needs `limit` for its far end.
+  sliderStep?: number;
   onCommit: (range: { min: number | null; max: number | null }) => void;
 }) {
   const [localRange, setLocalRange] = useState<[number | null, number | null]>([min, max]);
@@ -87,8 +99,23 @@ export function CountRange({
     if (commitTimeoutRef.current) clearTimeout(commitTimeoutRef.current);
     commitTimeoutRef.current = setTimeout(
       () => onCommit({ min: nextMin, max: nextMax }),
-      COUNT_RANGE_COMMIT_DEBOUNCE_MS,
+      NUMBER_RANGE_COMMIT_DEBOUNCE_MS,
     );
+  }
+
+  // The slider can't show a blank end, so dragging a thumb to its extreme means "no limit" there.
+  // An end whose thumb didn't move keeps its value as is (null, or an explicitly typed 0).
+  function fromSlider([low, high]: number[]): [number | null, number | null] {
+    return [
+      low === (localRange[0] ?? 0) ? localRange[0] : low === 0 ? null : low,
+      high === (localRange[1] ?? limit) ? localRange[1] : high === limit ? null : high,
+    ];
+  }
+  // Fires once per drag, so it isn't debounced - but it does replace any pending input commit.
+  function commitSlider(value: number[]) {
+    if (commitTimeoutRef.current) clearTimeout(commitTimeoutRef.current);
+    const [nextMin, nextMax] = fromSlider(value);
+    onCommit({ min: nextMin, max: nextMax });
   }
 
   return (
@@ -96,7 +123,9 @@ export function CountRange({
       <NumberField
         value={localRange[0]}
         min={0}
-        max={localRange[1] ?? undefined}
+        max={localRange[1] ?? limit}
+        step={step}
+        format={NUMBER_RANGE_FORMAT}
         onValueChange={(value) => setLocalRange([value, localRange[1]])}
         onValueCommitted={(value) => debouncedCommit([value, localRange[1]])}
         className="w-28"
@@ -105,21 +134,35 @@ export function CountRange({
           <NumberFieldDecrement
             className={cn((localRange[0] === null || localRange[0] <= 0) && 'invisible')}
           />
-          <NumberFieldInput placeholder="Min" aria-label={`Minimum ${noun} count`} />
+          <NumberFieldInput placeholder="Min" aria-label={`Minimum ${label}`} />
           <NumberFieldIncrement
             className={cn(
               localRange[0] !== null &&
-                localRange[1] !== null &&
-                localRange[0] >= localRange[1] &&
+                localRange[0] >= (localRange[1] ?? limit ?? Infinity) &&
                 'invisible',
             )}
           />
         </NumberFieldGroup>
       </NumberField>
-      <span className="text-muted-foreground text-sm">to</span>
+      {limit !== undefined && sliderStep !== undefined ? (
+        <Slider
+          min={0}
+          max={limit}
+          step={sliderStep}
+          value={[localRange[0] ?? 0, localRange[1] ?? limit]}
+          onValueChange={(value) => setLocalRange(fromSlider(value))}
+          onValueCommit={commitSlider}
+          className="w-40"
+        />
+      ) : (
+        <span className="text-muted-foreground text-sm">to</span>
+      )}
       <NumberField
         value={localRange[1]}
         min={localRange[0] ?? 0}
+        max={limit}
+        step={step}
+        format={NUMBER_RANGE_FORMAT}
         onValueChange={(value) => setLocalRange([localRange[0], value])}
         onValueCommitted={(value) => debouncedCommit([localRange[0], value])}
         className="w-28"
@@ -130,8 +173,12 @@ export function CountRange({
               (localRange[1] === null || localRange[1] <= (localRange[0] ?? 0)) && 'invisible',
             )}
           />
-          <NumberFieldInput placeholder="Max" aria-label={`Maximum ${noun} count`} />
-          <NumberFieldIncrement />
+          <NumberFieldInput placeholder="Max" aria-label={`Maximum ${label}`} />
+          <NumberFieldIncrement
+            className={cn(
+              localRange[1] !== null && localRange[1] >= (limit ?? Infinity) && 'invisible',
+            )}
+          />
         </NumberFieldGroup>
       </NumberField>
     </div>
@@ -333,10 +380,10 @@ export function ReviewsFilterBar({
 
         <div className="grid gap-2">
           <Label>Reviews</Label>
-          <CountRange
+          <NumberRange
             min={filters.minReviewCount}
             max={filters.maxReviewCount}
-            noun="review"
+            label="review count"
             onCommit={({ min, max }) =>
               onFiltersChange({ minReviewCount: min, maxReviewCount: max })
             }
@@ -345,13 +392,26 @@ export function ReviewsFilterBar({
 
         <div className="grid gap-2">
           <Label>Ratings</Label>
-          <CountRange
+          <NumberRange
             min={filters.minRatingCount}
             max={filters.maxRatingCount}
-            noun="rating"
+            label="rating count"
             onCommit={({ min, max }) =>
               onFiltersChange({ minRatingCount: min, maxRatingCount: max })
             }
+          />
+        </div>
+
+        <div className="grid gap-2">
+          <Label>Avg. Rating</Label>
+          <NumberRange
+            min={filters.minAvgRating}
+            max={filters.maxAvgRating}
+            label="average rating"
+            limit={RATING_GRADIENT.max}
+            step={0.25}
+            sliderStep={0.1}
+            onCommit={({ min, max }) => onFiltersChange({ minAvgRating: min, maxAvgRating: max })}
           />
         </div>
 

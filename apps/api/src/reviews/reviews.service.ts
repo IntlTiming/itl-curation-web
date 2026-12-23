@@ -541,6 +541,18 @@ export class ReviewsService {
     if (query.maxRatingCount !== undefined) {
       rowFragments.push(Prisma.sql`review_stats.rating_count <= ${query.maxRatingCount}`);
     }
+    // avg_rating is in hundredths, so rounding it compares the same 2-decimal value the UI shows
+    // (an average displayed as 2.33 matches a max of 2.33). NULL averages never match.
+    if (query.minAvgRating !== undefined) {
+      rowFragments.push(
+        Prisma.sql`ROUND(review_stats.avg_rating::numeric) >= ${Math.round(query.minAvgRating * 100)}`,
+      );
+    }
+    if (query.maxAvgRating !== undefined) {
+      rowFragments.push(
+        Prisma.sql`ROUND(review_stats.avg_rating::numeric) <= ${Math.round(query.maxAvgRating * 100)}`,
+      );
+    }
     const rowsWhere = Prisma.join(rowFragments, ' AND ');
 
     const orderFragments = [...DEFAULT_ORDER_FRAGMENTS];

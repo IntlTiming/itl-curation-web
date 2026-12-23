@@ -39,6 +39,8 @@ function summaryText(filters: ReviewsFilters, visibleCount: number, totalCount: 
     filters.maxReviewCount === null &&
     filters.minRatingCount === null &&
     filters.maxRatingCount === null &&
+    filters.minAvgRating === null &&
+    filters.maxAvgRating === null &&
     !filters.unreviewedByMeOnly &&
     !filters.publiclyReviewableOnly &&
     !filters.selectedOnly &&

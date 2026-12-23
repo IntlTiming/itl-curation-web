@@ -5,8 +5,10 @@ import {
   IsBoolean,
   IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
+  Max,
   Min,
   MaxLength,
 } from 'class-validator';
@@ -71,6 +73,22 @@ export class ReviewsQueryDto {
   @IsInt()
   @Min(0)
   maxRatingCount?: number;
+
+  // Plain decimals on the same 0-3 scale the UI shows, not Review.rating's stored hundredths.
+  // Setting either end excludes submissions with no ratings, since they have no average.
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(3)
+  minAvgRating?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(3)
+  maxAvgRating?: number;
 
   // Scoped to the calling user - see buildBaseWhereFragments for why it's by submission, not
   // chart hash like the review count range above.
