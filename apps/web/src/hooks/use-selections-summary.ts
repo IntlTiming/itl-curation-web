@@ -5,6 +5,7 @@ export type SelectionSummaryRow = {
   playstyle: Playstyle;
   meter: number;
   derivedFocus: string;
+  focus: string; // the submitter's raw form value
   count: number;
 };
 

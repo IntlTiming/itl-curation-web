@@ -43,6 +43,7 @@ export type SelectionSummaryRow = {
   playstyle: Playstyle;
   meter: number;
   derivedFocus: string;
+  focus: string;
   count: number;
 };
 
@@ -58,21 +59,23 @@ export type RawSelectionSummaryRow = {
   playstyle: Playstyle;
   meter: number;
   derivedFocus: string;
+  focus: string;
   count: bigint;
 };
 
 // Same population as the Reviews table (charts JOIN, not ignored), restricted to selected
 // submissions. Uses the parsed chart's playstyle/meter (not the submitter-claimed ones), matching
-// what the Reviews table filters and displays.
+// what the Reviews table filters and displays. Grouped by both the derived and the submitter's raw
+// focus so the Selections tab can switch between them without refetching.
 export function buildSelectionSummaryQuery(eventId: string): Prisma.Sql {
   return Prisma.sql`
-    SELECT c.playstyle, c.meter, s."derivedFocus" AS "derivedFocus", COUNT(*) AS count
+    SELECT c.playstyle, c.meter, s."derivedFocus" AS "derivedFocus", s.focus, COUNT(*) AS count
     FROM submissions s
     JOIN submission_selections ss ON ss."submissionId" = s."fileId"
     JOIN charts c ON c."submissionId" = s."fileId"
     WHERE s."eventId" = ${eventId} AND NOT s."isIgnored"
-    GROUP BY c.playstyle, c.meter, s."derivedFocus"
-    ORDER BY c.playstyle, c.meter, s."derivedFocus"
+    GROUP BY c.playstyle, c.meter, s."derivedFocus", s.focus
+    ORDER BY c.playstyle, c.meter, s."derivedFocus", s.focus
   `;
 }
 
@@ -91,6 +94,7 @@ export function mapSelectionSummaryRow(row: RawSelectionSummaryRow): SelectionSu
     playstyle: row.playstyle,
     meter: row.meter,
     derivedFocus: row.derivedFocus,
+    focus: row.focus,
     count: Number(row.count),
   };
 }

@@ -1,12 +1,12 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 import { Loading } from '@/components/loading';
+import { buildCategorySlots } from '@/components/overview/category-colors';
 import { stackTotalLabelProps } from '@/components/overview/stack-total-label';
 import {
   FOCUS_BUCKETS,
   focusBucketOf,
   TABLE_BUCKET_ORDER,
-  type FocusBucketKey,
 } from '@/components/selections/focus-buckets';
 import {
   ChartContainer,
@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useLocalStorageState } from '@/hooks/use-local-storage-state';
 import type { Playstyle } from '@/hooks/use-overview';
 import { useSelectionsSummary, type SelectionSummaryRow } from '@/hooks/use-selections-summary';
 
@@ -33,43 +34,80 @@ const PLAYSTYLE_OPTIONS: { value: Playstyle; label: string }[] = [
   { value: 'DOUBLE', label: 'Double' },
 ];
 
-const BUCKET_KEYS = FOCUS_BUCKETS.map((bucket) => bucket.key);
-const BUCKET_BY_KEY = new Map(FOCUS_BUCKETS.map((bucket) => [bucket.key, bucket]));
+type FocusMode = 'DERIVED' | 'USER';
 
-type MeterRow = { meter: number; total: number } & Record<FocusBucketKey, number>;
+const PLAYSTYLE_STORAGE_KEY = 'itl-selections-playstyle';
+const FOCUS_MODE_STORAGE_KEY = 'itl-selections-focus-mode';
 
-function emptyMeterRow(meter: number): MeterRow {
-  const row = { meter, total: 0 } as MeterRow;
-  for (const key of BUCKET_KEYS) row[key] = 0;
+const FOCUS_MODE_OPTIONS: { value: FocusMode; label: string }[] = [
+  { value: 'DERIVED', label: 'Derived focus' },
+  { value: 'USER', label: 'User focus' },
+];
+
+type Bucket = { key: string; label: string; colorVar: string };
+
+// The categories the chart and table break selections down by.
+type Breakdown = {
+  buckets: readonly Bucket[]; // stacking order, bottom of a column up
+  tableBuckets: readonly Bucket[]; // left-to-right column order
+  bucketKeyOf: (row: SelectionSummaryRow) => string;
+};
+
+const DERIVED_BREAKDOWN: Breakdown = {
+  buckets: FOCUS_BUCKETS,
+  tableBuckets: TABLE_BUCKET_ORDER.map((key) => FOCUS_BUCKETS.find((b) => b.key === key)!),
+  bucketKeyOf: (row) => focusBucketOf(row.derivedFocus),
+};
+
+// The form's focus options change between seasons, so unlike the fixed derived buckets these come
+// from the data. Built from every row, not just the current playstyle's, so a category keeps its
+// color and column when the playstyle changes.
+function buildUserBreakdown(rows: SelectionSummaryRow[]): Breakdown {
+  const { slots, slotOf } = buildCategorySlots(
+    rows.map((row) => ({ category: row.focus, count: row.count })),
+  );
+  const buckets = slots.map(({ key, category, colorVar }) => ({ key, label: category, colorVar }));
+  return { buckets, tableBuckets: buckets, bucketKeyOf: (row) => slotOf.get(row.focus)!.key };
+}
+
+type MeterRow = { meter: number; total: number } & Record<string, number>;
+
+function emptyMeterRow(meter: number, buckets: readonly Bucket[]): MeterRow {
+  const row: MeterRow = { meter, total: 0 };
+  for (const { key } of buckets) row[key] = 0;
   return row;
 }
 
 // One row per meter from the lowest to the highest selected meter. Gaps are filled with zero rows
 // so the chart's x-axis and the table read as a continuous difficulty range, like the reference
 // spreadsheet.
-function buildMeterRows(rows: SelectionSummaryRow[], playstyle: Playstyle): MeterRow[] {
+function buildMeterRows(
+  rows: SelectionSummaryRow[],
+  playstyle: Playstyle,
+  { buckets, bucketKeyOf }: Breakdown,
+): MeterRow[] {
   const scoped = rows.filter((row) => row.playstyle === playstyle);
   if (scoped.length === 0) return [];
   const meters = scoped.map((row) => row.meter);
   const min = Math.min(...meters);
   const max = Math.max(...meters);
   const byMeter = new Map<number, MeterRow>();
-  for (let meter = min; meter <= max; meter++) byMeter.set(meter, emptyMeterRow(meter));
+  for (let meter = min; meter <= max; meter++) byMeter.set(meter, emptyMeterRow(meter, buckets));
   for (const row of scoped) {
     const entry = byMeter.get(row.meter)!;
-    entry[focusBucketOf(row.derivedFocus)] += row.count;
+    entry[bucketKeyOf(row)] += row.count;
     entry.total += row.count;
   }
   return [...byMeter.values()];
 }
 
-// Listed top to bottom in the same order the segments stack visually (Other on top), so the
-// legend reads like the column it describes. Hand-built for the same reason as
+// Listed top to bottom in the same order the segments stack visually (last bucket on top), so
+// the legend reads like the column it describes. Hand-built for the same reason as
 // category-breakdown-chart.tsx's Legend: Recharts' own legend can't be given a fixed order.
-function Legend() {
+function Legend({ buckets }: { buckets: readonly Bucket[] }) {
   return (
     <div className="flex flex-row flex-wrap gap-x-4 gap-y-1.5 text-xs lg:flex-col">
-      {[...FOCUS_BUCKETS].reverse().map((bucket) => (
+      {[...buckets].reverse().map((bucket) => (
         <div key={bucket.key} className="flex items-center gap-1.5">
           <div
             className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
@@ -82,14 +120,15 @@ function Legend() {
   );
 }
 
-const CHART_CONFIG: ChartConfig = Object.fromEntries(
-  FOCUS_BUCKETS.map((bucket) => [bucket.key, { label: bucket.label, color: bucket.colorVar }]),
-);
+function DistributionChart({ data, buckets }: { data: MeterRow[]; buckets: readonly Bucket[] }) {
+  const bucketKeys = buckets.map((bucket) => bucket.key);
+  const config: ChartConfig = Object.fromEntries(
+    buckets.map((bucket) => [bucket.key, { label: bucket.label, color: bucket.colorVar }]),
+  );
 
-function DistributionChart({ data }: { data: MeterRow[] }) {
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-      <ChartContainer config={CHART_CONFIG} className="aspect-auto h-80 w-full min-w-0 flex-1">
+      <ChartContainer config={config} className="aspect-auto h-80 w-full min-w-0 flex-1">
         <BarChart data={data} margin={{ top: 16 }}>
           <CartesianGrid vertical={false} />
           <XAxis
@@ -107,38 +146,38 @@ function DistributionChart({ data }: { data: MeterRow[] }) {
               />
             }
             // Tooltip lists buckets top-of-stack first, matching the legend.
-            itemSorter={(item) => -BUCKET_KEYS.indexOf(item.dataKey as FocusBucketKey)}
+            itemSorter={(item) => -bucketKeys.indexOf(item.dataKey as string)}
           />
-          {FOCUS_BUCKETS.map((bucket) => (
+          {buckets.map((bucket) => (
             <Bar key={bucket.key} dataKey={bucket.key} stackId="a" fill={bucket.colorVar}>
-              <LabelList {...stackTotalLabelProps(bucket.key, BUCKET_KEYS)} />
+              <LabelList {...stackTotalLabelProps(bucket.key, bucketKeys)} />
             </Bar>
           ))}
         </BarChart>
       </ChartContainer>
-      <Legend />
+      <Legend buckets={buckets} />
     </div>
   );
 }
 
-function DistributionTable({ data }: { data: MeterRow[] }) {
+function DistributionTable({ data, buckets }: { data: MeterRow[]; buckets: readonly Bucket[] }) {
   const columnTotals = useMemo(() => {
-    const totals = emptyMeterRow(0);
+    const totals = emptyMeterRow(0, buckets);
     for (const row of data) {
-      for (const key of BUCKET_KEYS) totals[key] += row[key];
+      for (const { key } of buckets) totals[key] += row[key];
       totals.total += row.total;
     }
     return totals;
-  }, [data]);
+  }, [data, buckets]);
 
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead className="border-r">Meter</TableHead>
-          {TABLE_BUCKET_ORDER.map((key) => (
+          {buckets.map(({ key, label }) => (
             <TableHead key={key} className="text-right">
-              {BUCKET_BY_KEY.get(key)!.label}
+              {label}
             </TableHead>
           ))}
           <TableHead className="border-l text-right">Totals</TableHead>
@@ -148,7 +187,7 @@ function DistributionTable({ data }: { data: MeterRow[] }) {
         {data.map((row) => (
           <TableRow key={row.meter}>
             <TableCell className="border-r font-medium">{row.meter}</TableCell>
-            {TABLE_BUCKET_ORDER.map((key) => (
+            {buckets.map(({ key }) => (
               <TableCell
                 key={key}
                 className={row[key] === 0 ? 'text-muted-foreground text-right' : 'text-right'}
@@ -163,7 +202,7 @@ function DistributionTable({ data }: { data: MeterRow[] }) {
       <TableFooter>
         <TableRow>
           <TableCell className="border-r">Totals</TableCell>
-          {TABLE_BUCKET_ORDER.map((key) => (
+          {buckets.map(({ key }) => (
             <TableCell key={key} className="text-right">
               {columnTotals[key]}
             </TableCell>
@@ -177,12 +216,24 @@ function DistributionTable({ data }: { data: MeterRow[] }) {
 
 export function SelectionsPanel({ eventSlug }: { eventSlug: string }) {
   const result = useSelectionsSummary(eventSlug);
-  const [playstyle, setPlaystyle] = useState<Playstyle>('SINGLE');
+  const [playstyle, setPlaystyle] = useLocalStorageState<Playstyle>(
+    PLAYSTYLE_STORAGE_KEY,
+    'SINGLE',
+  );
+  const [focusMode, setFocusMode] = useLocalStorageState<FocusMode>(
+    FOCUS_MODE_STORAGE_KEY,
+    'DERIVED',
+  );
   const groupId = useId();
 
+  const rows = result.status === 'loaded' ? result.rows : undefined;
+  const breakdown = useMemo(
+    () => (focusMode === 'USER' ? buildUserBreakdown(rows ?? []) : DERIVED_BREAKDOWN),
+    [rows, focusMode],
+  );
   const data = useMemo(
-    () => (result.status === 'loaded' ? buildMeterRows(result.rows, playstyle) : []),
-    [result, playstyle],
+    () => buildMeterRows(rows ?? [], playstyle, breakdown),
+    [rows, playstyle, breakdown],
   );
   const total = data.reduce((sum, row) => sum + row.total, 0);
 
@@ -206,6 +257,25 @@ export function SelectionsPanel({ eventSlug }: { eventSlug: string }) {
           className="flex h-8 flex-row items-center gap-4"
         >
           {PLAYSTYLE_OPTIONS.map(({ value, label }) => {
+            const id = `${groupId}-${value}`;
+            return (
+              <div key={value} className="flex items-center gap-2">
+                <RadioGroupItem value={value} id={id} />
+                <Label htmlFor={id}>{label}</Label>
+              </div>
+            );
+          })}
+        </RadioGroup>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="text-sm font-medium">Focus</span>
+        <RadioGroup
+          value={focusMode}
+          onValueChange={(value) => setFocusMode(value as FocusMode)}
+          className="flex h-8 flex-row items-center gap-4"
+        >
+          {FOCUS_MODE_OPTIONS.map(({ value, label }) => {
             const id = `${groupId}-${value}`;
             return (
               <div key={value} className="flex items-center gap-2">
@@ -242,10 +312,10 @@ export function SelectionsPanel({ eventSlug }: { eventSlug: string }) {
         <>
           <div className="flex flex-col gap-3 rounded-md border p-3">
             <span className="text-sm font-medium">Target tech distribution per meter</span>
-            <DistributionChart data={data} />
+            <DistributionChart data={data} buckets={breakdown.buckets} />
           </div>
           <div className="rounded-md border">
-            <DistributionTable data={data} />
+            <DistributionTable data={data} buckets={breakdown.tableBuckets} />
           </div>
         </>
       )}

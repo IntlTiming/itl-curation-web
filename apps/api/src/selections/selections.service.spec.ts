@@ -103,7 +103,7 @@ describe('selection queries', () => {
     const query = buildSelectionSummaryQuery('event-1');
     expect(query.sql).toContain('JOIN submission_selections');
     expect(query.sql).toContain('NOT s."isIgnored"');
-    expect(query.sql).toContain('GROUP BY c.playstyle, c.meter, s."derivedFocus"');
+    expect(query.sql).toContain('GROUP BY c.playstyle, c.meter, s."derivedFocus", s.focus');
     expect(query.values).toEqual(['event-1']);
   });
 
@@ -119,8 +119,15 @@ describe('selection queries', () => {
         playstyle: 'SINGLE',
         meter: 10,
         derivedFocus: 'No Tech',
+        focus: 'Tech/Timing - no tech',
         count: 3n,
       }),
-    ).toEqual({ playstyle: 'SINGLE', meter: 10, derivedFocus: 'No Tech', count: 3 });
+    ).toEqual({
+      playstyle: 'SINGLE',
+      meter: 10,
+      derivedFocus: 'No Tech',
+      focus: 'Tech/Timing - no tech',
+      count: 3,
+    });
   });
 });
