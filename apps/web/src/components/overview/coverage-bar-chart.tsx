@@ -172,7 +172,7 @@ export function CoverageBarChart({
                   perMeter ? { value: 'Meter', position: 'insideBottom', offset: -4 } : undefined
                 }
               />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} width="auto" />
               <ChartTooltip content={<ChartTooltipContent hideLabel className="min-w-56" />} />
               {seriesKeys.map((key) => (
                 <Bar key={key} dataKey={key} fill={`var(--color-${key})`} radius={2}>

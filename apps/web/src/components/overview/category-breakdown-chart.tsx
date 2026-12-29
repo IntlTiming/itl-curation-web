@@ -121,7 +121,7 @@ function PerMeterChart({ rows }: { rows: CategoryCountRow[] }) {
             axisLine={false}
             label={{ value: 'Meter', position: 'insideBottom', offset: -4 }}
           />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width="auto" />
           <ChartTooltip content={<ChartTooltipContent className="min-w-56" />} />
           {slots.map((slot) => (
             <Bar key={slot.key} dataKey={slot.key} stackId="a" fill={slot.colorVar}>

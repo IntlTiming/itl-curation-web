@@ -98,7 +98,7 @@ function DistributionChart({ data }: { data: MeterRow[] }) {
             axisLine={false}
             label={{ value: 'Meter', position: 'insideBottom', offset: -4 }}
           />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width="auto" />
           <ChartTooltip
             content={
               <ChartTooltipContent
