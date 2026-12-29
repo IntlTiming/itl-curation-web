@@ -1,12 +1,14 @@
 import { useId, useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 import { Loading } from '@/components/loading';
-import { buildCategorySlots } from '@/components/overview/category-colors';
 import { stackTotalLabelProps } from '@/components/overview/stack-total-label';
 import {
   FOCUS_BUCKETS,
   focusBucketOf,
   TABLE_BUCKET_ORDER,
+  USER_FOCUS_BUCKETS,
+  USER_TABLE_BUCKET_ORDER,
+  userFocusBucketOf,
 } from '@/components/selections/focus-buckets';
 import {
   ChartContainer,
@@ -59,15 +61,24 @@ const DERIVED_BREAKDOWN: Breakdown = {
   bucketKeyOf: (row) => focusBucketOf(row.derivedFocus),
 };
 
-// The form's focus options change between seasons, so unlike the fixed derived buckets these come
-// from the data. Built from every row, not just the current playstyle's, so a category keeps its
-// color and column when the playstyle changes.
+const USER_BREAKDOWN: Breakdown = {
+  buckets: USER_FOCUS_BUCKETS,
+  tableBuckets: USER_TABLE_BUCKET_ORDER.map((key) =>
+    USER_FOCUS_BUCKETS.find((b) => b.key === key)!,
+  ),
+  bucketKeyOf: (row) => userFocusBucketOf(row.focus, row.singleTechCode),
+};
+
+// "Other" only catches focus values the app doesn't know about, so it's left out when it would be
+// empty. Checked against every row, not just the current playstyle's, so the buckets don't change
+// when the playstyle does.
 function buildUserBreakdown(rows: SelectionSummaryRow[]): Breakdown {
-  const { slots, slotOf } = buildCategorySlots(
-    rows.map((row) => ({ category: row.focus, count: row.count })),
-  );
-  const buckets = slots.map(({ key, category, colorVar }) => ({ key, label: category, colorVar }));
-  return { buckets, tableBuckets: buckets, bucketKeyOf: (row) => slotOf.get(row.focus)!.key };
+  if (rows.some((row) => USER_BREAKDOWN.bucketKeyOf(row) === 'other')) return USER_BREAKDOWN;
+  return {
+    ...USER_BREAKDOWN,
+    buckets: USER_BREAKDOWN.buckets.filter(({ key }) => key !== 'other'),
+    tableBuckets: USER_BREAKDOWN.tableBuckets.filter(({ key }) => key !== 'other'),
+  };
 }
 
 type MeterRow = { meter: number; total: number } & Record<string, number>;

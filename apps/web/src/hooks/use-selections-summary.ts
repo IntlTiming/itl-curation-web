@@ -6,6 +6,7 @@ export type SelectionSummaryRow = {
   meter: number;
   derivedFocus: string;
   focus: string; // the submitter's raw form value
+  singleTechCode: string | null; // e.g. "XO" - null unless their focus is single tech
   count: number;
 };
 

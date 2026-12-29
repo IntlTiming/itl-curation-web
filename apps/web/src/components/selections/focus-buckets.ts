@@ -44,3 +44,70 @@ export function focusBucketOf(derivedFocus: string): FocusBucketKey {
   }
   return 'other';
 }
+
+// The User focus buckets: the submitter's own focus answer, with single tech split by the tech they
+// picked. Same bottom-to-top stacking as FOCUS_BUCKETS, and shared buckets keep the same colors, so
+// the two views compare directly. Stamina/Footspeed/Mods sit on top because they're what derived
+// focus lumps into "Other".
+export const USER_FOCUS_BUCKETS = [
+  { key: 'noTech', label: 'No Tech', colorVar: 'var(--focus-nt)' },
+  { key: 'singleTechXo', label: 'Single Tech - XO', colorVar: 'var(--focus-st-xo)' },
+  { key: 'singleTechFs', label: 'Single Tech - FS', colorVar: 'var(--focus-st-fs)' },
+  { key: 'singleTechBr', label: 'Single Tech - BR', colorVar: 'var(--focus-st-br)' },
+  { key: 'singleTechHoldDs', label: 'Single Tech - Hold-DS', colorVar: 'var(--focus-st-hold-ds)' },
+  { key: 'singleTechOther', label: 'Single Tech - Other', colorVar: 'var(--focus-st-other)' },
+  { key: 'multiTech', label: 'Multi Tech', colorVar: 'var(--focus-multi)' },
+  { key: 'stamina', label: 'Stamina', colorVar: 'var(--focus-stamina)' },
+  { key: 'footspeed', label: 'Footspeed', colorVar: 'var(--focus-footspeed)' },
+  { key: 'mods', label: 'Mods', colorVar: 'var(--focus-mods)' },
+  { key: 'other', label: 'Other', colorVar: 'var(--focus-other)' },
+] as const;
+
+export type UserFocusBucketKey = (typeof USER_FOCUS_BUCKETS)[number]['key'];
+
+// Same column order convention as TABLE_BUCKET_ORDER: BR before XO before FS.
+export const USER_TABLE_BUCKET_ORDER: UserFocusBucketKey[] = [
+  'noTech',
+  'singleTechBr',
+  'singleTechXo',
+  'singleTechFs',
+  'singleTechHoldDs',
+  'singleTechOther',
+  'multiTech',
+  'stamina',
+  'footspeed',
+  'mods',
+  'other',
+];
+
+const SINGLE_TECH_BUCKET_BY_CODE: Record<string, UserFocusBucketKey> = {
+  XO: 'singleTechXo',
+  FS: 'singleTechFs',
+  BR: 'singleTechBr',
+  'Hold-DS': 'singleTechHoldDs',
+};
+
+// Maps a raw Submission.focus value (plus the picked tech's code) onto its bucket. The form's
+// options can change between seasons, so anything unrecognized lands in "Other" rather than being
+// dropped, keeping the totals right.
+export function userFocusBucketOf(
+  focus: string,
+  singleTechCode: string | null,
+): UserFocusBucketKey {
+  switch (focus.trim().toLowerCase()) {
+    case 'tech/timing - no tech':
+      return 'noTech';
+    case 'tech/timing - single tech':
+      return SINGLE_TECH_BUCKET_BY_CODE[singleTechCode ?? ''] ?? 'singleTechOther';
+    case 'tech/timing - multiple tech':
+      return 'multiTech';
+    case 'stamina':
+      return 'stamina';
+    case 'footspeed':
+      return 'footspeed';
+    case 'mods':
+      return 'mods';
+    default:
+      return 'other';
+  }
+}
