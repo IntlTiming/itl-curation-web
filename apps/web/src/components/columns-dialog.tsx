@@ -17,6 +17,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from 'cn';
 import { Columns3, GripVertical, RotateCcw } from 'lucide-react';
+import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -30,6 +31,15 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 
+// An optional set of columns one extra checkbox hides together. While hidden, their own checkboxes
+// keep their state but are disabled and struck through.
+export type HideableColumnGroup<K extends string> = {
+  label: string;
+  columns: readonly K[];
+  hidden: boolean;
+  onHiddenChange: (hidden: boolean) => void;
+};
+
 // Generic column-visibility/reorder dialog, shared by every table with an "Edit columns"
 // button (Reviews, Submitters, ...) - the only per-table pieces are the column key set,
 // its labels, and which keys are forced-visible, all passed in as props rather than
@@ -41,12 +51,14 @@ function SortableColumnRow<K extends string>({
   columnKey,
   label,
   forced,
+  groupHidden,
   visibility,
   onVisibilityChange,
 }: {
   columnKey: K;
   label: string;
   forced: boolean;
+  groupHidden: boolean;
   visibility: Record<K, boolean>;
   onVisibilityChange: (next: Record<K, boolean>) => void;
 }) {
@@ -76,12 +88,14 @@ function SortableColumnRow<K extends string>({
       <Checkbox
         id={id}
         checked={forced || visibility[columnKey]}
-        disabled={forced}
+        disabled={forced || groupHidden}
         onCheckedChange={(checked) =>
           onVisibilityChange({ ...visibility, [columnKey]: checked === true })
         }
       />
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={cn(groupHidden && 'line-through')}>
+        {label}
+      </Label>
     </div>
   );
 }
@@ -95,6 +109,7 @@ export function ColumnsDialog<K extends string>({
   labels,
   forcedVisible,
   description,
+  hideableGroup,
 }: {
   order: K[];
   onOrderChange: (next: K[]) => void;
@@ -104,7 +119,10 @@ export function ColumnsDialog<K extends string>({
   labels: Record<K, string>;
   forcedVisible: K[];
   description: string;
+  hideableGroup?: HideableColumnGroup<K>;
 }) {
+  const hideGroupId = useId();
+
   // A small pointer-move threshold before a drag starts, so a plain click on the checkbox or
   // label doesn't get eaten as an accidental drag.
   const sensors = useSensors(
@@ -133,15 +151,28 @@ export function ColumnsDialog<K extends string>({
           <DialogTitle>Edit columns</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {hideableGroup && (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={hideGroupId}
+              checked={hideableGroup.hidden}
+              onCheckedChange={(checked) => hideableGroup.onHiddenChange(checked === true)}
+            />
+            <Label htmlFor={hideGroupId}>{hideableGroup.label}</Label>
+          </div>
+        )}
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={order} strategy={verticalListSortingStrategy}>
-            <div className="grid gap-1 py-2">
+            <div className="grid max-h-[60vh] gap-1 overflow-y-auto py-2">
               {order.map((key) => (
                 <SortableColumnRow
                   key={key}
                   columnKey={key}
                   label={labels[key]}
                   forced={forcedVisible.includes(key)}
+                  groupHidden={
+                    hideableGroup?.hidden === true && hideableGroup.columns.includes(key)
+                  }
                   visibility={visibility}
                   onVisibilityChange={onVisibilityChange}
                 />

@@ -55,7 +55,30 @@ export function rankColumn(column: Prisma.Sql, term: string): Prisma.Sql {
   return Prisma.sql`similarity(${column}, ${term})`;
 }
 
-type RawReviewRow = {
+// Measured chart stats behind the Reviews table's optional chart columns.
+type ReviewsChartMetrics = Pick<
+  Chart,
+  | 'totalSteps'
+  | 'totalRolls'
+  | 'totalHolds'
+  | 'totalMines'
+  | 'lengthSeconds'
+  | 'totalMeasures'
+  | 'totalStreamMeasures'
+  | 'totalTrueStreamMeasures'
+  | 'weightedNps'
+  | 'bracketCount'
+  | 'halfCrossoverCount'
+  | 'fullCrossoverCount'
+  | 'downFootswitchCount'
+  | 'upFootswitchCount'
+  | 'footswitchCount'
+  | 'doublestepCount'
+  | 'jackCount'
+  | 'sideswitchCount'
+>;
+
+type RawReviewRow = ReviewsChartMetrics & {
   fileId: string;
   submitter: string;
   stepartist: string;
@@ -111,7 +134,7 @@ export type ReviewsRow = {
   // TechTag labels this submission has claimed (submissionId-scoped, like commentCount/
   // lastActivity above - not chart-hash scoped). Alphabetical, for a stable display order.
   techTags: string[];
-  chart: {
+  chart: ReviewsChartMetrics & {
     hash: string;
     title: string;
     titleRomaji: string;
@@ -200,6 +223,25 @@ export function mapRawReviewRow(row: RawReviewRow, basicChecks: ReviewsBasicChec
       difficulty: row.difficulty,
       meter: row.meter,
       hasSignificantTimingChanges: row.hasSignificantTimingChanges,
+      totalSteps: row.totalSteps,
+      totalRolls: row.totalRolls,
+      totalHolds: row.totalHolds,
+      totalMines: row.totalMines,
+      lengthSeconds: row.lengthSeconds,
+      totalMeasures: row.totalMeasures,
+      totalStreamMeasures: row.totalStreamMeasures,
+      totalTrueStreamMeasures: row.totalTrueStreamMeasures,
+      // Stored as thousandths - see the Chart schema comment.
+      weightedNps: row.weightedNps / 1000,
+      bracketCount: row.bracketCount,
+      halfCrossoverCount: row.halfCrossoverCount,
+      fullCrossoverCount: row.fullCrossoverCount,
+      downFootswitchCount: row.downFootswitchCount,
+      upFootswitchCount: row.upFootswitchCount,
+      footswitchCount: row.footswitchCount,
+      doublestepCount: row.doublestepCount,
+      jackCount: row.jackCount,
+      sideswitchCount: row.sideswitchCount,
     },
     reviewCount: Number(row.reviewCount),
     ratingCount: Number(row.ratingCount),
@@ -599,6 +641,24 @@ export class ReviewsService {
           c.difficulty,
           c.meter,
           c."hasSignificantTimingChanges" AS "hasSignificantTimingChanges",
+          c."totalSteps",
+          c."totalRolls",
+          c."totalHolds",
+          c."totalMines",
+          c."lengthSeconds",
+          c."totalMeasures",
+          c."totalStreamMeasures",
+          c."totalTrueStreamMeasures",
+          c."weightedNps",
+          c."bracketCount",
+          c."halfCrossoverCount",
+          c."fullCrossoverCount",
+          c."downFootswitchCount",
+          c."upFootswitchCount",
+          c."footswitchCount",
+          c."doublestepCount",
+          c."jackCount",
+          c."sideswitchCount",
           review_stats.review_count       AS "reviewCount",
           review_stats.rating_count       AS "ratingCount",
           review_stats.avg_rating         AS "avgRating",

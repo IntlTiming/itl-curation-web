@@ -5,12 +5,15 @@ import { Loading } from '@/components/loading';
 import { ReviewModal } from '@/components/review-modal';
 import { ColumnsDialog } from '@/components/columns-dialog';
 import {
+  applyHideChartColumns,
+  CHART_COLUMNS,
   DEFAULT_REVIEWS_COLUMN_VISIBILITY,
   FORCED_VISIBLE_REVIEWS_COLUMNS,
   REVIEWS_COLUMN_LABELS,
   REVIEWS_COLUMN_ORDER,
   REVIEWS_COLUMN_ORDER_STORAGE_KEY,
   REVIEWS_COLUMN_STORAGE_KEY,
+  REVIEWS_HIDE_CHART_COLUMNS_STORAGE_KEY,
   sanitizeColumnOrder,
   sanitizeColumnVisibility,
   type ReviewsColumnVisibility,
@@ -121,6 +124,10 @@ export function ReviewsPanel({ eventSlug }: { eventSlug: string }) {
     REVIEWS_COLUMN_ORDER_STORAGE_KEY,
     REVIEWS_COLUMN_ORDER,
   );
+  const [hideChartColumns, setHideChartColumns] = useLocalStorageState(
+    REVIEWS_HIDE_CHART_COLUMNS_STORAGE_KEY,
+    true,
+  );
   // Reconciled against the current canonical column set on every read, so a stale stored
   // order (from before a column was added/renamed) can never hide a column from the table.
   const sanitizedColumnOrder = useMemo(() => sanitizeColumnOrder(columnOrder), [columnOrder]);
@@ -130,19 +137,25 @@ export function ReviewsPanel({ eventSlug }: { eventSlug: string }) {
     () => sanitizeColumnVisibility(columnVisibility),
     [columnVisibility],
   );
+  const effectiveColumnVisibility = useMemo(
+    () => applyHideChartColumns(sanitizedColumnVisibility, hideChartColumns),
+    [sanitizedColumnVisibility, hideChartColumns],
+  );
 
   function handleResetColumns() {
-    setColumnVisibility(DEFAULT_REVIEWS_COLUMN_VISIBILITY);
     setColumnOrder(REVIEWS_COLUMN_ORDER);
+    updateColumnVisibility(DEFAULT_REVIEWS_COLUMN_VISIBILITY, true);
   }
 
   // Hiding the column currently being sorted by would otherwise leave the table sorted by a
   // field with no visible header/arrow to explain or change it - fall back to the default sort
   // (if its own column is still visible) or the table's plain server order otherwise.
-  function handleColumnVisibilityChange(next: ReviewsColumnVisibility) {
+  function updateColumnVisibility(next: ReviewsColumnVisibility, nextHideChartColumns: boolean) {
     setColumnVisibility(next);
-    if (sort && !next[sort.column]) {
-      setSort(next[DEFAULT_SORT.column] ? DEFAULT_SORT : null);
+    setHideChartColumns(nextHideChartColumns);
+    const effective = applyHideChartColumns(next, nextHideChartColumns);
+    if (sort && !effective[sort.column]) {
+      setSort(effective[DEFAULT_SORT.column] ? DEFAULT_SORT : null);
     }
   }
 
@@ -167,11 +180,17 @@ export function ReviewsPanel({ eventSlug }: { eventSlug: string }) {
             order={sanitizedColumnOrder}
             onOrderChange={setColumnOrder}
             visibility={sanitizedColumnVisibility}
-            onVisibilityChange={handleColumnVisibilityChange}
+            onVisibilityChange={(next) => updateColumnVisibility(next, hideChartColumns)}
             onReset={handleResetColumns}
             labels={REVIEWS_COLUMN_LABELS}
             forcedVisible={FORCED_VISIBLE_REVIEWS_COLUMNS}
             description="Drag to reorder, or check a column to show or hide it in the Reviews table."
+            hideableGroup={{
+              label: 'Hide chart columns',
+              columns: CHART_COLUMNS,
+              hidden: hideChartColumns,
+              onHiddenChange: (hidden) => updateColumnVisibility(sanitizedColumnVisibility, hidden),
+            }}
           />
         </div>
       </div>
@@ -193,7 +212,7 @@ export function ReviewsPanel({ eventSlug }: { eventSlug: string }) {
         <ReviewsTable
           rows={result.rows}
           columnOrder={sanitizedColumnOrder}
-          columnVisibility={sanitizedColumnVisibility}
+          columnVisibility={effectiveColumnVisibility}
           eventSlug={eventSlug}
           onEditReview={setActiveReviewFileId}
           onToggleSelected={handleToggleSelected}
