@@ -3,10 +3,15 @@ import { format } from 'date-fns';
 import { Ban, ChevronDown, ChevronUp, GlobeOff, SquareCheck, SquarePen } from 'lucide-react';
 import { memo, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { chartBadgeLabel, DifficultyBadge } from '@/components/chart-detail';
+import { chartBadgeLabel, DifficultyBadge, formatMinutesSeconds } from '@/components/chart-detail';
 import { GradientBadge } from '@/components/gradient-badge';
 import {
+  CHART_COLUMNS,
+  CHART_METRIC_COLUMNS,
+  isChartColumn,
   REVIEWS_COLUMN_LABELS,
+  type ChartColumnKey,
+  type ChartMetricColumnKey,
   type ReviewsColumnKey,
   type ReviewsColumnVisibility,
 } from '@/components/reviews-columns';
@@ -45,7 +50,8 @@ export type SortColumn =
   | 'maxRating'
   | 'stdevRating'
   | 'commentCount'
-  | 'lastActivity';
+  | 'lastActivity'
+  | ChartColumnKey;
 export type SortState = { column: SortColumn; direction: 'asc' | 'desc' } | null;
 
 export const SORTABLE_COLUMNS = new Set<SortColumn>([
@@ -62,6 +68,7 @@ export const SORTABLE_COLUMNS = new Set<SortColumn>([
   'stdevRating',
   'commentCount',
   'lastActivity',
+  ...CHART_COLUMNS,
 ]);
 
 const NUMERIC_SORT_COLUMNS = new Set<SortColumn>([
@@ -74,6 +81,7 @@ const NUMERIC_SORT_COLUMNS = new Set<SortColumn>([
   'stdevRating',
   'commentCount',
   'lastActivity',
+  ...CHART_METRIC_COLUMNS,
 ]);
 
 // These columns' content is a fixed-size icon button, a short badge, or a small number - never
@@ -94,6 +102,7 @@ const NARROW_COLUMNS = new Set<ReviewsColumnKey>([
   'stdevRating',
   'commentCount',
   'lastActivity',
+  ...CHART_COLUMNS,
 ]);
 
 // The plain numeric columns - right-aligned like a spreadsheet's number columns, unlike the
@@ -107,6 +116,7 @@ const RIGHT_ALIGNED_COLUMNS = new Set<ReviewsColumnKey>([
   'maxRating',
   'stdevRating',
   'commentCount',
+  ...CHART_METRIC_COLUMNS,
 ]);
 
 // Review.rating (and its avg/min/max/stdev derivatives) is already scaled to a plain decimal by
@@ -166,6 +176,15 @@ function TechTagsCell({
   );
 }
 
+// Same formatting as the submission page's chart details.
+function formatChartMetric(chart: ReviewsChart, key: ChartMetricColumnKey): string {
+  const value = chart[key];
+  if (value === null) return '—';
+  if (key === 'lengthSeconds') return formatMinutesSeconds(value);
+  if (key === 'weightedNps') return value.toFixed(3);
+  return String(value);
+}
+
 function columnClassName(key: ReviewsColumnKey): string | undefined {
   return cn(NARROW_COLUMNS.has(key) && 'w-px', RIGHT_ALIGNED_COLUMNS.has(key) && 'text-right');
 }
@@ -202,6 +221,9 @@ function compareByColumn(
   column: SortColumn,
   pick: PickTitle,
 ): number {
+  if (column === 'hash') return a.chart.hash.localeCompare(b.chart.hash);
+  // Missing values never reach here - see applySort.
+  if (isChartColumn(column)) return a.chart[column]! - b.chart[column]!;
   switch (column) {
     case 'meter':
       return a.chart.meter - b.chart.meter;
@@ -261,7 +283,11 @@ function applySort(rows: ReviewsRow[], sort: SortState, pick: PickTitle): Review
   });
 
   function comparePrimary(a: ReviewsRow, b: ReviewsRow): number {
-    if (NULLS_LAST_COLUMNS.has(column)) {
+    if (isChartColumn(column)) {
+      const aMissing = a.chart[column] === null;
+      const bMissing = b.chart[column] === null;
+      if (aMissing || bMissing) return Number(aMissing) - Number(bMissing);
+    } else if (NULLS_LAST_COLUMNS.has(column)) {
       const aMissing = a[column as keyof ReviewsRow] === null;
       const bMissing = b[column as keyof ReviewsRow] === null;
       if (aMissing || bMissing) return Number(aMissing) - Number(bMissing);
@@ -431,7 +457,7 @@ const ReviewsTableRow = memo(function ReviewsTableRow({
   selectedTechTags: string[];
 }) {
   // rowNumber is the only renderer that needs the row's position rather than its own data.
-  const cellRenderers: Record<ReviewsColumnKey, () => ReactNode> = {
+  const cellRenderers: Record<Exclude<ReviewsColumnKey, ChartMetricColumnKey>, () => ReactNode> = {
     rowNumber: () => index + 1,
     addEdit: () => (
       <Button
@@ -468,13 +494,16 @@ const ReviewsTableRow = memo(function ReviewsTableRow({
     stdevRating: () => <StdevCell value={row.stdevRating} />,
     commentCount: () => row.commentCount,
     lastActivity: () => (row.lastActivity ? format(new Date(row.lastActivity), 'PP p') : '—'),
+    hash: () => <span className="font-mono text-xs">{row.chart.hash}</span>,
   };
 
   return (
     <TableRow className={rowToneClassName(row)}>
       {visibleColumns.map((key) => (
         <TableCell key={key} className={columnClassName(key)}>
-          {cellRenderers[key]()}
+          {isChartColumn(key) && key !== 'hash'
+            ? formatChartMetric(row.chart, key)
+            : cellRenderers[key]()}
         </TableCell>
       ))}
     </TableRow>

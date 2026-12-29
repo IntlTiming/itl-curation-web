@@ -13,6 +13,25 @@ export type ReviewsChart = {
   difficulty: 'BEGINNER' | 'EASY' | 'MEDIUM' | 'HARD' | 'CHALLENGE';
   meter: number;
   hasSignificantTimingChanges: boolean;
+  totalSteps: number;
+  totalRolls: number;
+  totalHolds: number;
+  totalMines: number;
+  lengthSeconds: number;
+  totalMeasures: number;
+  totalStreamMeasures: number;
+  totalTrueStreamMeasures: number;
+  weightedNps: number;
+  // Null when the foot-placement solver couldn't analyze the chart.
+  bracketCount: number | null;
+  halfCrossoverCount: number | null;
+  fullCrossoverCount: number | null;
+  downFootswitchCount: number | null;
+  upFootswitchCount: number | null;
+  footswitchCount: number | null;
+  doublestepCount: number | null;
+  jackCount: number | null;
+  sideswitchCount: number | null;
 };
 
 // A union member of ReviewsRow.basicChecks - deduped by BasicCheckReason across every active

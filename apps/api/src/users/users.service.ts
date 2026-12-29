@@ -212,16 +212,23 @@ export function buildReviewableCountsByPlaystyleQuery(eventId: string): Prisma.S
   `;
 }
 
-// This reviewer's own review count, grouped by the reviewed chart's current playstyle (not the
-// review's own chartPlaystyle snapshot - the denominator above uses the chart's current parsed
-// playstyle too, so both sides of the coverage fraction move together if a chart is reparsed).
+// How many of those same reviewable submissions this reviewer has covered. Same rules as the
+// Overview tab's buildMeterCoverageQuery, limited to one reviewer: the review must carry a rating,
+// and can be on this submission (even if stale) or on any submission sharing its current chart
+// hash, so purposely skipped duplicates count as covered. Counts submissions rather than reviews,
+// over the same population as the denominator above, so coverage can't exceed 100%.
 export function buildReviewedCountsByPlaystyleQuery(eventId: string, userId: string): Prisma.Sql {
   return Prisma.sql`
     SELECT c.playstyle, COUNT(*) AS count
-    FROM reviews r
-    JOIN submissions s ON s."fileId" = r."submissionId"
+    FROM submissions s
     JOIN charts c ON c."submissionId" = s."fileId"
-    WHERE s."eventId" = ${eventId} AND r."reviewerId" = ${userId}
+    WHERE s."eventId" = ${eventId} AND NOT s."isIgnored" AND s."processingError" IS NULL
+      AND EXISTS (
+        SELECT 1 FROM reviews r
+        WHERE r."reviewerId" = ${userId}
+          AND r.rating IS NOT NULL
+          AND (r."submissionId" = s."fileId" OR r."chartHash" = c.hash)
+      )
     GROUP BY c.playstyle
   `;
 }

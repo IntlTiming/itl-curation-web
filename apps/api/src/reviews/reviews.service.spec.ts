@@ -226,6 +226,27 @@ describe('buildTechTagRankFragment', () => {
   });
 });
 
+const RAW_CHART_METRICS = {
+  totalSteps: 1,
+  totalRolls: 2,
+  totalHolds: 3,
+  totalMines: 4,
+  lengthSeconds: 5,
+  totalMeasures: 6,
+  totalStreamMeasures: 7,
+  totalTrueStreamMeasures: 8,
+  weightedNps: 8667,
+  bracketCount: 10,
+  halfCrossoverCount: 11,
+  fullCrossoverCount: 12,
+  downFootswitchCount: 13,
+  upFootswitchCount: 14,
+  footswitchCount: 15,
+  doublestepCount: 16,
+  jackCount: 17,
+  sideswitchCount: null,
+};
+
 describe('mapRawReviewRow', () => {
   it('nests chart fields under a chart object and converts the bigint counts to numbers', () => {
     const row = mapRawReviewRow(
@@ -249,6 +270,7 @@ describe('mapRawReviewRow', () => {
         difficulty: 'CHALLENGE',
         meter: 13,
         hasSignificantTimingChanges: true,
+        ...RAW_CHART_METRICS,
         reviewCount: 3n,
         ratingCount: 2n,
         avgRating: 200,
@@ -285,6 +307,8 @@ describe('mapRawReviewRow', () => {
         difficulty: 'CHALLENGE',
         meter: 13,
         hasSignificantTimingChanges: true,
+        ...RAW_CHART_METRICS,
+        weightedNps: 8.667,
       },
       reviewCount: 3,
       ratingCount: 2,
@@ -329,6 +353,7 @@ describe('mapRawReviewRow', () => {
         difficulty: 'CHALLENGE',
         meter: 13,
         hasSignificantTimingChanges: true,
+        ...RAW_CHART_METRICS,
         reviewCount: 1n,
         ratingCount: 0n,
         avgRating: null,
@@ -379,6 +404,7 @@ describe('mapRawReviewRow', () => {
       difficulty: 'CHALLENGE' as const,
       meter: 13,
       hasSignificantTimingChanges: true,
+      ...RAW_CHART_METRICS,
       reviewCount: 2n,
       ratingCount: 0n,
       avgRating: null,

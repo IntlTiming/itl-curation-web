@@ -157,6 +157,14 @@ describe('buildReviewableCountsByPlaystyleQuery / buildReviewedCountsByPlaystyle
     expect(query.sql).toContain('GROUP BY c.playstyle');
     expect(query.values).toEqual(['event-1', 'user-1']);
   });
+
+  it('counts reviewable submissions with a rated review, matched by submission or chart hash', () => {
+    const query = buildReviewedCountsByPlaystyleQuery('event-1', 'user-1');
+    expect(query.sql).toContain('"isIgnored"');
+    expect(query.sql).toContain('"processingError"');
+    expect(query.sql).toContain('r.rating IS NOT NULL');
+    expect(query.sql).toContain('(r."submissionId" = s."fileId" OR r."chartHash" = c.hash)');
+  });
 });
 
 describe('mapCoverageByPlaystyle', () => {

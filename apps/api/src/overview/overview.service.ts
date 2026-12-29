@@ -35,10 +35,15 @@ export type RawMeterCoverageRow = {
 // c.meter/c.playstyle are always available here), just also grouped by meter. reviewedCount uses
 // an EXISTS rather than joining reviews directly, so a submission with multiple reviews can't fan
 // out against this GROUP BY - same correlated-subquery reasoning as buildUsersQuery's
-// commentCount. No chartHash filter on the EXISTS: a submission whose only review is stale (the
-// chart was re-parsed since) still counts as reviewed here, matching this event's Reviewers-tab
-// convention of treating "has been reviewed at all" and "review is still fresh" as separate
-// concerns.
+// commentCount.
+//
+// "Reviewed" means at least one review carrying a rating: a review with only notes, a basic-check
+// flag, or passing/scoring numbers doesn't count. The review can be on this submission or on any
+// submission sharing its current chart hash (same match as the Reviews tab's hasOwnChartReview),
+// so duplicates that reviewers purposely skip don't hold coverage below 100%. Like
+// buildReviewStatsFragment, the hash match isn't event-scoped. A rated review on this submission
+// still counts when stale (the chart was re-parsed since) - "has been reviewed at all" and
+// "review is still fresh" are separate concerns.
 export function buildMeterCoverageQuery(eventId: string): Prisma.Sql {
   return Prisma.sql`
     SELECT
@@ -46,7 +51,11 @@ export function buildMeterCoverageQuery(eventId: string): Prisma.Sql {
       c.meter,
       COUNT(*) AS "reviewableCount",
       COUNT(*) FILTER (
-        WHERE EXISTS (SELECT 1 FROM reviews r WHERE r."submissionId" = s."fileId")
+        WHERE EXISTS (
+          SELECT 1 FROM reviews r
+          WHERE r.rating IS NOT NULL
+            AND (r."submissionId" = s."fileId" OR r."chartHash" = c.hash)
+        )
       ) AS "reviewedCount"
     FROM submissions s
     JOIN charts c ON c."submissionId" = s."fileId"

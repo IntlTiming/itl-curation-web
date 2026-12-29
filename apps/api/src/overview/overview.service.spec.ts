@@ -16,13 +16,15 @@ describe('buildMeterCoverageQuery', () => {
     expect(query.values).toEqual(['event-1']);
   });
 
-  it('counts reviewed via an EXISTS with no chartHash filter, so a stale-only review still counts', () => {
+  it('only counts a submission as reviewed when a review carries a rating', () => {
     const query = buildMeterCoverageQuery('event-1');
     expect(query.sql).toContain('"reviewedCount"');
-    expect(query.sql).toContain(
-      'EXISTS (SELECT 1 FROM reviews r WHERE r."submissionId" = s."fileId")',
-    );
-    expect(query.sql).not.toContain('chartHash');
+    expect(query.sql).toContain('r.rating IS NOT NULL');
+  });
+
+  it('matches reviews by submission (even if stale) or by shared chart hash', () => {
+    const query = buildMeterCoverageQuery('event-1');
+    expect(query.sql).toContain('(r."submissionId" = s."fileId" OR r."chartHash" = c.hash)');
   });
 });
 
