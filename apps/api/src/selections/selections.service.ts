@@ -44,6 +44,8 @@ export type SelectionSummaryRow = {
   meter: number;
   derivedFocus: string;
   focus: string;
+  // TechTag.code of the one tech the submitter picked, null unless their focus is single tech.
+  singleTechCode: string | null;
   count: number;
 };
 
@@ -60,6 +62,7 @@ export type RawSelectionSummaryRow = {
   meter: number;
   derivedFocus: string;
   focus: string;
+  singleTechCode: string | null;
   count: bigint;
 };
 
@@ -69,13 +72,15 @@ export type RawSelectionSummaryRow = {
 // focus so the Selections tab can switch between them without refetching.
 export function buildSelectionSummaryQuery(eventId: string): Prisma.Sql {
   return Prisma.sql`
-    SELECT c.playstyle, c.meter, s."derivedFocus" AS "derivedFocus", s.focus, COUNT(*) AS count
+    SELECT c.playstyle, c.meter, s."derivedFocus" AS "derivedFocus", s.focus,
+      stt.code AS "singleTechCode", COUNT(*) AS count
     FROM submissions s
     JOIN submission_selections ss ON ss."submissionId" = s."fileId"
     JOIN charts c ON c."submissionId" = s."fileId"
+    LEFT JOIN tech_tags stt ON stt.id = s."singleTechTagId"
     WHERE s."eventId" = ${eventId} AND NOT s."isIgnored"
-    GROUP BY c.playstyle, c.meter, s."derivedFocus", s.focus
-    ORDER BY c.playstyle, c.meter, s."derivedFocus", s.focus
+    GROUP BY c.playstyle, c.meter, s."derivedFocus", s.focus, stt.code
+    ORDER BY c.playstyle, c.meter, s."derivedFocus", s.focus, stt.code
   `;
 }
 
@@ -95,6 +100,7 @@ export function mapSelectionSummaryRow(row: RawSelectionSummaryRow): SelectionSu
     meter: row.meter,
     derivedFocus: row.derivedFocus,
     focus: row.focus,
+    singleTechCode: row.singleTechCode,
     count: Number(row.count),
   };
 }
